@@ -368,7 +368,7 @@ $('bDelP').onclick=async()=>{ if(!sureP){sureP=true;$('bDelP').textContent='Yaki
 function tab(n){ document.querySelectorAll('.tab').forEach(t=>t.hidden=t.dataset.tab!==n); document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.go===n)); window.scrollTo(0,0);
   if(n==='ver'){renderRep();renderFiles();renderLog();} if(n==='isi')renderFiles(); updConf(); if(n==='xls'&&S.confirmed)showPreview(); }
 const LBL={bSaveGo:'💾 Simpan & Lanjut ke Verifikasi',bSaveV:'💾 Simpan',bSaveX:'💾 Simpan',bConf:'✅ Telah Dikonfirmasi',bXlsx:'⬇ Unduh Excel (.xlsx)',bBoth:'Unduh CI + PL',bPrint:'🖨 Cetak',bPdf:'📄 Ekspor PDF',bRead:'🔍 Baca dokumen otomatis',bZip:'📦 Unduh Paket Arsip (.zip)',bFolder:'💾 Simpan ke Folder TML HIBAH',bDrive:'☁ Kirim ke Google Drive (eksperimental)'};
-const hm=t=>t?new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'';
+const hm=t=>{ if(!t)return ''; const d=new Date(t); return d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}); };
 function setBtn(id,on,txt){ const b=$(id); if(!b)return; b.classList.toggle('done',!!on); b.textContent=on?txt:LBL[id]; }
 function tk(id,st,txt,title){ const e=$(id); if(!e)return; e.className='tk '+st; e.textContent=txt; e.title=title; e.parentNode.classList.toggle('st-ok',st==='ok'); }
 function applyStates(){ if(!S)return; const saved=S.rev===S.savedRev&&!!S.savedAt, d=S.done||{};
