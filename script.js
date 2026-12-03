@@ -15,14 +15,19 @@ function setCell(xml,ref,val,formula){
   else n='<c r="'+ref+'"'+a+' t="inlineStr"><is><t xml:space="preserve">'+esc(val)+'</t></is></c>';
   return xml.replace(m[0],()=>n);
 }
+const lineCap=t=>{ const L=String(t).replace(/[^A-Za-z]/g,''), up=L?(L.replace(/[^A-Z]/g,'').length/L.length):0; return up>0.6?62:68; };
+function wrapLine(t,n){ t=String(t); n=n||lineCap(t); if(t.trimEnd().length<=n)return [t]; const out=[]; let cur=''; t.split(/(?<=[,\s])/).forEach(tok=>{ if((cur+tok).trimEnd().length>n&&cur.trim()){ out.push(cur.trimEnd()); cur=tok.trimStart(); } else cur+=tok; }); if(cur.trim())out.push(cur.trimEnd()); return out; }
+const fitLines=lines=>(lines||[]).flatMap(l=>wrapLine(l));
+function packList(prefix,items,n){ const out=[]; let cur=prefix; items.forEach((it,i)=>{ const piece=it+(i<items.length-1?',':''), cand=(cur===prefix||cur==='')?cur+piece:cur+' '+piece; if(cand.length>n&&cur!==prefix&&cur!==''){ out.push(cur); cur=piece; } else cur=cand; }); if(cur&&cur!==prefix)out.push(cur); return out; }
 function cellsFor(kind,s){
   const ci=kind==='CI', c=ci?'C':'E', f=ci?'L':'N', out=[], P=(r,v,fx)=>out.push([r,v,fx]);
   P(ci?'S5':'T5', s.invNo+' '.repeat(28)+s.invDate);
   P(c+'20', s.depart); P(c+'22', s.vessel);
   P(c+'21','④ VESSEL/FLIGHT'+' '.repeat(21)+'⑤ FROM: '+s.from);
   P(c+'23','⑥ TO: '+s.to);
-  [5,6,7,8,9].forEach((r,i)=>P(c+r,s.shipper[i]||''));
-  [11,12,13,14,15,16,17,18].forEach((r,i)=>P(c+r,s.consignee[i]||''));
+  const SH=fitLines(s.shipper), CN=fitLines(s.consignee);
+  [5,6,7,8,9].forEach((r,i)=>P(c+r,SH[i]||''));
+  [11,12,13,14,15,16,17,18].forEach((r,i)=>P(c+r,CN[i]||''));
   let tot=0,tp=0; const amt=[];
   s.units.forEach((u,i)=>{
     const b=27+i*7, k=num(u.kg), p=num(u.price); tot+=k; tp+=p; amt.push('X'+b);
@@ -158,6 +163,7 @@ function analyze(s){
   A('No. invoice',s.invNo||'-',s.invNo.trim()?'NEED CONFIRMATION':'MISSING','Cocokkan dengan keterangan invoice di B/L',{id:'h_invNo'},sr('invNo'));
   A('Shipper',(s.shipper[0]||'-'),s.shipper.join('').trim()?'NEED CONFIRMATION':'MISSING','Cocokkan dengan B/L',{id:'shipper'},sr('shipper'));
   A('Consignee',(s.consignee[0]||'-'),s.consignee.join('').trim()?'NEED CONFIRMATION':'MISSING','Harus sesuai B/L dan NPWP',{id:'consignee'},sr('consignee'));
+  { const fc=fitLines(s.consignee).length, fs=fitLines(s.shipper).length; if(fc>8||fs>5)A('Muat di kolom Excel','Consignee '+fc+' baris (maks. 8), shipper '+fs+' baris (maks. 5)','CONFLICT','Baris berlebih akan terpotong di Excel; ringkas isian','',{id:fc>8?'consignee':'shipper'}); }
   A('From / To',(s.from||'-')+' → '+(s.to||'-'),(s.from.trim()&&s.to.trim())?'NEED CONFIRMATION':'MISSING','Port of loading di B/L dapat berbeda dari template',{id:'h_from'},[sr('from'),sr('to')].filter(Boolean).join(' · '));
   A('Departure date / Vessel',(s.depart||'-')+' / '+(s.vessel||'-'),(s.depart.trim()&&s.vessel.trim())?'NEED CONFIRMATION':'MISSING','Opsional; boleh dikosongkan sesuai keputusan TML',{id:'h_depart'});
   const tw=s.units.reduce((a,u)=>a+num(u.kg),0);
@@ -195,7 +201,7 @@ function check(){ const s=read(), r=[], v=s.units.map(u=>u.vin.trim());
   r.push([bl>0&&t===bl,'Total berat unit '+fmt(t)+' kg'+(bl?(t===bl?' = berat B/L':' ≠ berat B/L '+fmt(bl)):' (isi berat B/L untuk mencocokkan)')]);
   if(num(s.blQty))r.push([num(s.blQty)===s.units.length,'Jumlah unit '+s.units.length+(num(s.blQty)===s.units.length?' = B/L':' ≠ B/L '+num(s.blQty))]);
   r.push([s.units.every(u=>num(u.price)>0),'Harga satuan semua unit terisi']);
-  r.push([S.shipper.length<=5&&S.consignee.length<=8,'Shipper maks. 5 baris, consignee maks. 8 baris']);
+  r.push([fitLines(S.shipper).length<=5&&fitLines(S.consignee).length<=8,'Shipper maks. 5 baris dan consignee maks. 8 baris (setelah baris panjang dipecah: '+fitLines(S.shipper).length+' / '+fitLines(S.consignee).length+')']);
   r.push([!!s.invNo.trim(),'No. invoice terisi']);
   $('checks').innerHTML=r.map(([ok,t])=>'<div class="chk '+(ok?'ok':'wn')+'">'+(ok?'✓ ':'⚠ ')+t+'</div>').join(''); renderRep(); }
 const stc=s=>s.split(' ')[0];
@@ -285,7 +291,7 @@ function buildPatch(x){
       let sh=shMatch?D.shipper.slice(0,3):wrapTxt(shName.join(' '),58); if(shTel)sh=sh.concat(['TEL : '+shTel+' ']); if(bl.shipFax)sh=sh.concat(['FAX : '+bl.shipFax]); while(sh.length>5){ sh.splice(0,2,sh[0]+' '+sh[1]); }
       row('Shipper dan Consignee','Shipper',sh,sB+(shMatch?' (nama dan alamat sama dengan format TML)':''),s=>putTA(s,'shipper',sh,sB+(shMatch?' (cocok format TML)':''))); }
     if(bl.consigneeRaw.length){ const cText=joinWrapped(bl.consigneeRaw,x.vocab)+' '+(bl.consAddr2||''), cMatch=D.consignee&&D.consignee.length>=4&&BACA.norm(cText)===BACA.norm(D.consignee.slice(0,4).join(''));
-      let cons=cMatch?D.consignee.slice(0,4):wrapTxt(cText,60); const ct=[]; if(bl.tel)ct.push('Tel : '+bl.tel); if(bl.emails.length)ct.push('Email : '+bl.emails.join(', ')); if(bl.attn)ct.push('ATTN: '+bl.attn); cons=cons.concat(ct); while(cons.length>8){ cons.splice(0,2,cons[0]+' '+cons[1]); }
+      let cons=cMatch?D.consignee.slice(0,4):wrapTxt(cText,60); const ct=[]; if(bl.tel)ct.push(...packList('Tel : ',bl.tel.split(/,\s*/),66)); if(bl.emails.length)ct.push(...packList('Email : ',bl.emails,66)); if(bl.attn)ct.push(...wrapLine('ATTN: '+bl.attn,66)); cons=cons.concat(ct); if(cons.length>8)W.push('Consignee memakai '+cons.length+' baris, melebihi 8 baris yang tersedia di Excel. Ringkas manual agar tidak terpotong.');
       const src=sB+(np?' · NPWP hlm.1':'')+(cMatch?' (nama dan alamat sama dengan format TML)':'');
       row('Shipper dan Consignee','Consignee',cons,src,s=>putTA(s,'consignee',cons,src),{note:(cMatch&&D.consignee.slice(4).join('')&&BACA.norm(D.consignee.slice(4).join(''))!==BACA.norm(ct.join('')))?'Telepon/email/ATTN memakai data B/L (berbeda dari template contoh).':''}); }
     UT=bl.chassis.map(v=>({vin:v,brand:bl.brand||'',model:bl.model||'',year:bl.year||'',cyl:'',eng:'',color:'',kg:'',price:'',engNo:'',dim:'',_ai:{},_tp:{},_src:{}}));
