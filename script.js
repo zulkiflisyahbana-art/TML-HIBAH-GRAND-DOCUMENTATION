@@ -334,6 +334,12 @@ async function readDocs(){ try{ $('readLog').textContent='Menyiapkan pembaca dok
   EXT=x; PATCH=buildPatch(x); showPatch(); $('readLog').textContent='Selesai dalam '+Math.round((Date.now()-t0)/1000)+' detik. Periksa hasil di bawah, lalu klik "Isi ke Data Proyek & Unit".'; logA('Dokumen dibaca otomatis ('+docs.length+' berkas)'); }
 $('bRead').onclick=()=>busy('bRead',readDocs);
 
+/* ---- Layar sambutan dan panduan alur ---- */
+function showWelcome(force){ if(!force&&LS.get('tml_welcome_skip',false))return; $('wSkip').checked=LS.get('tml_welcome_skip',false); $('welcome').hidden=false; $('welcome').scrollTop=0; document.body.style.overflow='hidden'; setTimeout(()=>$('bStart').focus({preventScroll:true}),50); }
+function closeWelcome(){ LS.set('tml_welcome_skip',!!$('wSkip').checked); $('welcome').hidden=true; document.body.style.overflow=''; window.scrollTo(0,0); }
+$('bStart').onclick=closeWelcome; $('bHelp').onclick=()=>showWelcome(true);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('welcome').hidden)closeWelcome(); });
+
 /* ---- Menu ▾ dan event ---- */
 function closeMenus(){document.querySelectorAll('.menu').forEach(m=>m.remove());}
 function openMenu(btn){ closeMenus(); const k=btn.dataset.k, tgt=$(btn.dataset.t), w=btn.closest('.w'); const L=[...(OPT[k]||[])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
@@ -487,7 +493,7 @@ function startApp(){
   ['brand','model','year','cyl','eng','color','kg','price','vin','from','to','vessel','invNo','invDate','depart','blTotal','blQty','name','engNo','dim','shipper','consignee'].forEach(k=>OPT[k]=new Set());
   learn(D); addOpt('name',D.name); for(const [k,v] of Object.entries(LS.get('tml_opts',{}))) v.forEach(x=>addOpt(k,x));
   $('bEx').hidden=!(D.units&&D.units.length);
-  hdr(); const dr=LS.get('tml_draft',null); S=dr&&dr.units?hydrate(dr):fresh(); render(); pill(); loadSaved(); tab('isi'); }
+  hdr(); const dr=LS.get('tml_draft',null); S=dr&&dr.units?hydrate(dr):fresh(); render(); pill(); loadSaved(); tab('isi'); showWelcome(); }
 const DDEF=()=>({name:'',invNo:'',invDate:'',depart:'',vessel:'',from:'',to:'',blTotal:'',blQty:'',blChassis:'',mou:'',shipper:[],consignee:[],units:[]});
 async function tryUnlock(pass,remember){ const o=await openVault(pass); window.TML_TEMPLATES={CI:o.CI,PL:o.PL};
   D=Object.assign(DDEF(),o.D||{});

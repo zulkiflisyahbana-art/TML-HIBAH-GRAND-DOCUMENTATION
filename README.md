@@ -7,6 +7,8 @@ Alamat: `https://zulkiflisyahbana-art.github.io/TML-HIBAH-Grand-Documentation/`
 
 ---
 ## 1. Alur kerja (3 tahap) dan penanda status
+**Layar sambutan:** saat aplikasi dibuka (setelah memasukkan kode akses pada mode rahasia) tampil layar **Mulai** berisi penjelasan alur 4 langkah dan arti warna/tanda. Klik **▶ Mulai** untuk masuk; centang *Jangan tampilkan lagi* bila tidak ingin melihatnya lagi. Panduan selalu bisa dibuka lewat tombol **ℹ** di kanan atas.
+
 | Tab | Isi |
 |---|---|
 | **1. Isi Data** | **Unggah dokumen sumber** (penanda B/L, MoU, NPWP) → isi data proyek, shipper/consignee, unit (▾ untuk memilih data lama) → **💾 Simpan & Lanjut ke Verifikasi**. |
